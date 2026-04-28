@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Chat</title>
+
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="card">
+
+            <h1>
+                Chat en Vivo
+            </h1>
+
+            <p>
+                Usuarios conectados:
+                <span id="usuarios">
+                    0
+                </span>
+            </p>
+
+        </div>
+
+        <div class="card">
+
+            <h2>
+                Nombre
+            </h2>
+
+            <input type="text" id="nombre" placeholder="Escribe tu nombre">
+
+            <button id="btnEntrar">
+                Entrar
+            </button>
+
+        </div>
+
+        <div class="card">
+
+            <h2>
+                Mensajes
+            </h2>
+
+            <div id="mensajes"></div>
+
+            <br>
+
+            <input type="text" id="mensaje" placeholder="Escribe un mensaje">
+
+            <button id="btnEnviar">
+                Enviar
+            </button>
+
+        </div>
+
+        <div class="card">
+
+            <h2>
+                Piedra Papel o Tijeras
+            </h2>
+
+            <button class="jugada" data-jugada="piedra">
+                Piedra
+            </button>
+
+            <button class="jugada" data-jugada="papel">
+                Papel
+            </button>
+
+            <button class="jugada" data-jugada="tijeras">
+                Tijeras
+            </button>
+
+            <div class="resultado" id="resultado">
+                Aún no hay partida
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        const socket = io();
+
+        let nombreUsuario = '';
+
+        const usuarios =
+            document.getElementById('usuarios');
+
+        const mensajes =
+            document.getElementById('mensajes');
+
+        const mensajeInput =
+            document.getElementById('mensaje');
+
+        const nombreInput =
+            document.getElementById('nombre');
+
+        const resultado =
+            document.getElementById('resultado');
+
+
+
+        document
+            .getElementById('btnEntrar')
+            .addEventListener('click', () => {
+
+                nombreUsuario =
+                    nombreInput.value.trim();
+
+                if (!nombreUsuario) {
+
+                    alert('Escribe un nombre');
+
+                    return;
+                }
+
+                socket.emit(
+                    'juego:unirse',
+                    nombreUsuario
+                );
+
+            });
+
+
+        document
+            .getElementById('btnEnviar')
+            .addEventListener('click', enviarMensaje);
+
+        function enviarMensaje() {
+            if (!nombreUsuario) {
+
+                alert('Primero entra con tu nombre');
+
+                return;
+            }
+
+            const texto =
+                mensajeInput.value.trim();
+
+            if (!texto) return;
+
+            socket.emit('chat:mensaje', {
+
+                usuario: nombreUsuario,
+
+                mensaje: texto
+
+            });
+
+            mensajeInput.value = '';
+
+        }
+
+
+        socket.on('chat:mensaje', (data) => {
+
+            const div =
+                document.createElement('div');
+
+            div.classList.add('mensaje');
+
+            if (data.usuario === nombreUsuario) {
+
+                div.classList.add('mio');
+
+            } else {
+
+                div.classList.add('otro');
+
+            }
+
+            div.innerHTML = `
+  <strong>${data.usuario}:</strong><br>
+  ${data.mensaje}
+`;
+
+            mensajes.appendChild(div);
+
+
+
+            mensajes.scrollTop =
+                mensajes.scrollHeight;
+
+        });
+
+        socket.on(
+            'usuarios:conteo',
+            (cantidad) => {
+
+                usuarios.textContent = cantidad;
+
+            }
+        );
+
+
+
+        document
+            .querySelectorAll('.jugada')
+            .forEach(btn => {
+
+                btn.addEventListener('click', () => {
+
+                    const jugada =
+                        btn.getAttribute('data-jugada');
+
+                    socket.emit('juego:jugada', {
+
+                        nombre: nombreUsuario,
+
+                        jugada
+
+                    });
+
+                });
+
+            });
+
+
+        socket.on(
+            'juego:resultado',
+            (data) => {
+
+                resultado.innerHTML = `
+          <strong>${data.jugador1}</strong>
+          eligió ${data.jugada1}
+
+          <br><br>
+
+          <strong>${data.jugador2}</strong>
+          eligió ${data.jugada2}
+
+          <br><br>
+
+          ${data.resultado}
+        `;
+
+            }
+        );
+
+        socket.on('juego:error', (msg) => {
+
+            alert(msg);
+
+        });
+
+    </script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial;
+            background: #f5f5f5;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+        }
+
+        h1,
+        h2 {
+            margin-bottom: 15px;
+            color: #444;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            background: white;
+            font-size: 15px;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            background: #ff4fa3;
+            color: white;
+            font-weight: bold;
+            margin: 5px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        #mensajes {
+            height: 350px;
+            overflow-y: auto;
+            background: #fafafa;
+            border-radius: 14px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mensaje {
+            padding: 10px 14px;
+            border-radius: 16px;
+            max-width: 70%;
+            word-wrap: break-word;
+            font-size: 14px;
+        }
+
+        .mio {
+            background: #ff4fa3;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .otro {
+            background: #ffd1e6;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .resultado {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 14px;
+            background: #fafafa;
+            border: 1px solid #eee;
+            color: #444;
+        }
+    </style>
+
+
+
+</body>
+
+</html>
